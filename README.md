@@ -13,7 +13,7 @@
 ## 📌 Project Overview
 **AetherOps** is an autonomous multi-agent operational platform built to resolve standard AI bottlenecks like hallucinations, unhandled runtime code crashes, and lack of execution feedback.
 
-Instead of generating simple text output through a single prompt, AetherOps decomposes user goals into an ordered **Directed Acyclic Graph (DAG)** and delegates tasks across 5 specialized LLM agents. Generated code runs inside an **isolated Python subprocess sandbox**, capturing `stdout`, `stderr`, and exit status codes. If a runtime crash occurs, a **Closed-Loop Self-Healing mechanism** captures the traceback and routes it back to the Coder Agent for automatic refactoring without human intervention. The complete pipeline is visualized live via WebSockets on an interactive React Flow canvas.
+Instead of generating simple text output through a single prompt, AetherOps decomposes user goals into an ordered **Directed Acyclic Graph (DAG)** and delegates tasks across 5 specialized LLM agents. Generated code runs inside an **isolated Python subprocess sandbox**, capturing `stdout`, `stderr`, and exit status codes while streaming real-time telemetry and terminal logs to the UI. If a runtime crash occurs, a **Closed-Loop Self-Healing mechanism** captures the traceback and routes it back to the Coder Agent for automatic refactoring without human intervention.
 
 ---
 
@@ -21,9 +21,9 @@ Instead of generating simple text output through a single prompt, AetherOps deco
 
 | Team Member | Module Assigned | Scope & Deliverables | Status |
 | :--- | :--- | :--- | :--- |
-| **Member 1** | **Core Backend & Dashboard 1** | Central LangGraph state machine, Google Gemini LLM API, Subprocess Sandbox Runner, WebSockets hub, React Flow DAG Canvas, Mini Task Manager, and Pipeline Report Export. | **Completed & Tested** |
-| **Member 2** | **Dashboard 2 (AgentOps Telemetry)** | Real-time observability dashboard tracking token burn rates, per-node execution latency graphs, error recovery analytics via `Recharts`, and terminal log streams via `xterm.js`. | *Integration Slot Ready* |
-| **Member 3** | **Dashboard 3 (Security & HITL)** | Human-in-the-Loop (HITL) approval gates, guardrail policy enforcement, dangerous command blocking (`rm -rf`, raw sockets), and manual prompt injection controls. | *Integration Slot Ready* |
+| **Member 1** | **Core Backend & Dashboard 1** | Central LangGraph state machine, Google Gemini LLM API, WebSockets hub, React Flow DAG Canvas, Mini Task Manager, Code Editor/Viewer, and Pipeline Report Export. | **Completed & Tested** |
+| **Member 2** | **Dashboard 2 (AgentOps Telemetry)** | Real-time observability dashboard (`ws://localhost:8000/ws/telemetry`), `Recharts` Bar/Area analytics for token burn & latency, API cost & self-healing ratio cards, and live filtered subprocess terminal stream. | **Completed & Tested** |
+| **Member 3** | **Dashboard 3 (Security & HITL)** | Human-in-the-Loop (HITL) approval gates, guardrail policy enforcement, dangerous command blocking (`rm -rf`, `os.system`, raw sockets), and manual prompt injection controls. | *Integration Slot Ready* |
 
 ---
 
@@ -31,20 +31,19 @@ Instead of generating simple text output through a single prompt, AetherOps deco
 
 ### 1. Member 1: Core Architecture & Dashboard 1
 - **LangGraph Multi-Agent Engine**: 5-agent state graph (Supervisor, Coder, Auditor, Sandbox Runner, Reviewer).
-- **Subprocess Sandbox & Self-Healing**: Isolated script execution with stdout/stderr capture and auto-refactoring feedback loop.
-- **Google Gemini LLM Service**: Live code synthesis with safe offline fallback mode.
-- **Full-Duplex WebSockets**: Real-time event broadcasting to connected frontend dashboards.
-- **Dashboard 1 (DAG Canvas)**: Interactive React Flow graph, Mini Task Manager, code viewer/editor, and execution report export.
+- **Google Gemini LLM Service**: Live code synthesis (`backend/app/llm.py`) with safe offline fallback mode.
+- **Full-Duplex WebSockets**: Real-time event broadcasting (`/ws/dag`) to connected frontend dashboards.
+- **Dashboard 1 (DAG Canvas)**: Interactive React Flow graph, Mini Task Manager, code viewer/editor, self-healing demo, Light/Dark mode, and execution report export.
 
-### 2. Member 2: AgentOps Telemetry Station (Dashboard 2)
-- **Token & Cost Analytics**: Interactive Recharts components displaying token consumption and cumulative API cost.
-- **Latency Monitoring**: Per-node execution duration metrics to identify pipeline bottlenecks.
-- **Live Terminal Stream**: Integration with `xterm.js` for streaming raw stdout/stderr logs.
-- **Error vs. Recovery Rates**: Statistical visualization of self-healing success frequency.
+### 2. Member 2: AgentOps Telemetry & Sandbox Monitor (Dashboard 2)
+- **Live WebSocket Telemetry (`/ws/telemetry`)**: Auto-reconnecting stream handling `RUN_RESET`, `TERMINAL_STREAM`, and `TELEMETRY_UPDATE` events with Listen/Pause toggle and state persistence across tab switches.
+- **KPI Metric Cards**: Real-time tracking for Total Token Burn (prompt vs completion breakdown), Estimated API Cost (`$`), Avg Node Latency (`ms`), and Self-Healing Ratio.
+- **Interactive Recharts Analytics**: `BarChart` for Token Consumption per Agent Node and `AreaChart` for Execution Latency Timeline (`ms`).
+- **Live Subprocess Terminal Stream**: Real-time line-by-line `stdout`/`stderr` streaming from `SandboxRunner` with `ALL`, `EXEC`, `INFO`, `STDERR`, `HEAL` filter tabs, Copy Logs, and Clear Terminal controls.
 
 ### 3. Member 3: Security & HITL Governance (Dashboard 3)
-- **Guardrail Policy Rules**: Regex and pattern-based interceptor for hazardous commands and unauthorized file access.
-- **HITL Approval Gate**: State machine pause/resume mechanism allowing human evaluators to Approve or Reject agent actions.
+- **Guardrail Policy Rules**: Regex and pattern-based interceptor for hazardous commands and unauthorized file/network access.
+- **HITL Approval Gate**: State machine pause/resume mechanism allowing human evaluators to Approve or Reject flagged agent actions.
 - **Mid-Flight Prompt Injection**: Interface allowing operators to inject custom corrective prompts before execution continues.
 - **Security Audit Logs**: Persistent logging of all security scan decisions and human approvals.
 
@@ -53,19 +52,17 @@ Instead of generating simple text output through a single prompt, AetherOps deco
 ## 🤝 Internal Team Reference (Hinglish)
 
 - **Member 1 (Done):**
-  - Pura backend engine (`FastAPI` + `LangGraph`), Gemini LLM service (`backend/app/llm.py`), isolated subprocess sandbox, aur WebSocket hub complete kar diya hai.
-  - Frontend me **Dashboard 1** fully ready hai jisme React Flow canvas, Mini Task Manager, Code Editor/Viewer, Pipeline Report Export, aur Light/Dark mode included hai.
-  - Ab repo GitHub par pushed hai aur ready hai agle members ke kaam ke liye.
+  - Core backend (`FastAPI` + `LangGraph`), Gemini LLM service (`backend/app/llm.py`), WebSocket hub, aur **Dashboard 1** (React Flow canvas, Mini Task Manager, Code Editor/Viewer, Pipeline Report Export, Light/Dark mode) complete kar diya hai.
 
-- **Member 2 (Aapka Kaam):**
-  - Repo clone karein aur `frontend/src/components/Dashboard2_Placeholder.jsx` me kaam shuru karein.
-  - Backend se aane wale token counts aur node latency data ko `Recharts` library use karke Bar Chart aur Line Chart me show karein.
-  - Live execution logs ke liye `xterm.js` terminal view implement karein taaki terminal output live scroll ho sake.
+- **Member 2 (Done):**
+  - **Dashboard 2 (`frontend/src/components/Dashboard2_Placeholder.jsx`)** complete aur live tested hai.
+  - `/ws/telemetry` WebSocket endpoint (`backend/app/main.py`) aur real-time line-by-line subprocess streaming (`backend/app/sandbox/runner.py`) integrate kiya gaya hai.
+  - `Recharts` graphs (BarChart + AreaChart), 4 KPI cards, aur filterable Live Terminal Stream (`ALL`, `EXEC`, `INFO`, `STDERR`, `HEAL`) implement ho chuke hain. Tab switch karne par bhi data lost nahi hota (`App.jsx`).
 
 - **Member 3 (Aapka Kaam):**
-  - Repo clone karein aur `frontend/src/components/Dashboard3_Placeholder.jsx` me kaam shuru karein.
-  - Security policies define karein (jaise prohibited keywords: `rm -rf`, `os.system`, restricted network access).
-  - Jab koi restricted call flag ho, toh execution pause ho jaye aur screen par Human-in-the-Loop modal aaye jisme **Approve**, **Reject**, aur **Inject Custom Prompt** ke buttons kaam karein.
+  - Repo pull/clone karein (`frontend/` me `npm install` zaroor chalayein kyunki `recharts` add hua hai) aur `frontend/src/components/Dashboard3_Placeholder.jsx` me kaam shuru karein.
+  - Security policies define karein (jaise prohibited keywords: `rm -rf`, `os.system`, `subprocess`, unauthorized network calls) aur `backend/app/graph/orchestrator.py` ke `node-auditor` se connect karein.
+  - Jab koi restricted call flag ho, toh execution pause ho (`hitl_paused`) aur Dashboard 3 par **Approve**, **Reject**, aur **Inject Custom Prompt** ke buttons kaam karein.
 
 ---
 
@@ -82,33 +79,33 @@ Instead of generating simple text output through a single prompt, AetherOps deco
    +--------------------+            +--------------------+            +--------------------+
    |    DASHBOARD 1     |            |    DASHBOARD 2     |            |    DASHBOARD 3     |
    | DAG Canvas & Code  |            | AgentOps Telemetry |            |   HITL Security    |
-   | (Member 1 - Done)  |            |     (Member 2)     |            |     (Member 3)     |
-   +---------+----------+            +--------------------+            +--------------------+
-             |
-             +===================================================================+
-                                                                                 | Full-Duplex WebSockets
-                                                                                 v
-                                                               +-----------------------------------+
-                                                               |          FASTAPI BACKEND          |
-                                                               |     WebSocket Broadcast Hub       |
-                                                               +-----------------+-----------------+
-                                                                                 |
-                                                                                 v
-                                                               +-----------------------------------+
-                                                               |      LANGGRAPH ORCHESTRATOR       |
-                                                               |  - Supervisor Planner Agent       |
-                                                               |  - Coder Agent (Google Gemini)    |
-                                                               |  - Security Auditor Agent         |
-                                                               |  - Sandbox Execution Runner       |
-                                                               |  - Reviewer Agent                 |
-                                                               +-----------------+-----------------+
-                                                                                 |
-                                                                                 v
-                                                               +-----------------------------------+
-                                                               |   SUBPROCESS EXECUTION SANDBOX    |
-                                                               | Captures stdout, stderr, exit code|
-                                                               |   Triggers Self-Healing Loop      |
-                                                               +-----------------------------------+
+   | (Member 1 - Done)  |            | (Member 2 - Done)  |            |     (Member 3)     |
+   +---------+----------+            +---------+----------+            +--------------------+
+             |                                 |
+             +================+================+
+                              | Full-Duplex WebSockets (/ws/dag & /ws/telemetry)
+                              v
+            +-----------------------------------+
+            |          FASTAPI BACKEND          |
+            |     WebSocket Broadcast Hub       |
+            +-----------------+-----------------+
+                              |
+                              v
+            +-----------------------------------+
+            |      LANGGRAPH ORCHESTRATOR       |
+            |  - Supervisor Planner Agent       |
+            |  - Coder Agent (Google Gemini)    |
+            |  - Security Auditor Agent         |
+            |  - Sandbox Execution Runner       |
+            |  - Reviewer Agent                 |
+            +-----------------+-----------------+
+                              |
+                              v
+            +-----------------------------------+
+            |   SUBPROCESS EXECUTION SANDBOX    |
+            | Streams stdout/stderr line-by-line|
+            | Broadcasts Token & Latency Metrics|
+            +-----------------------------------+
 ```
 
 ---
@@ -119,27 +116,27 @@ Instead of generating simple text output through a single prompt, AetherOps deco
 aetherops/
 ├── backend/                       # Backend Engine (Python 3.11 + FastAPI)
 │   ├── app/
-│   │   ├── main.py                # Server entrypoint (REST APIs & WebSocket router)
+│   │   ├── main.py                # Server entrypoint (REST APIs, /ws/dag & /ws/telemetry)
 │   │   ├── llm.py                 # Google Gemini LLM service with fail-safe fallback
 │   │   ├── config.py              # App settings & environment variable loader
 │   │   ├── websocket_manager.py   # Full-duplex real-time state sync dispatcher
 │   │   ├── graph/
-│   │   │   ├── orchestrator.py    # LangGraph state machine & multi-agent workflow
+│   │   │   ├── orchestrator.py    # LangGraph state machine & telemetry/log emitters
 │   │   │   └── state.py           # DAG node, edge, and execution state schemas
 │   │   └── sandbox/
-│   │       └── runner.py          # Isolated Python subprocess runner (captures stdout/stderr)
+│   │       └── runner.py          # Isolated subprocess runner & live telemetry streamer
 │   ├── .env.example               # Template for Gemini API key configuration
 │   └── requirements.txt           # Python backend dependencies
 │
 ├── frontend/                      # Frontend UI (React + Vite + TailwindCSS)
 │   ├── src/
-│   │   ├── App.jsx                # Main navigation shell & Light/Dark mode switcher
+│   │   ├── App.jsx                # Persistent multi-tab shell & Light/Dark mode switcher
 │   │   ├── index.css              # Custom styling & scrollbar design
 │   │   └── components/
 │   │       ├── Dashboard1_DagCanvas.jsx   # [Member 1] React Flow DAG Canvas, Task Manager, Code Panel
-│   │       ├── Dashboard2_Placeholder.jsx # [Member 2] AgentOps Telemetry Station Slot
+│   │       ├── Dashboard2_Placeholder.jsx # [Member 2] AgentOps Telemetry Charts & Live Terminal
 │   │       └── Dashboard3_Placeholder.jsx # [Member 3] Security & HITL Terminal Slot
-│   └── package.json               # Frontend dependencies (@xyflow/react, lucide-react)
+│   └── package.json               # Frontend dependencies (@xyflow/react, recharts, lucide-react)
 │
 └── README.md                      # Project documentation & team workflow
 ```
@@ -151,6 +148,7 @@ aetherops/
 ### Step 1: Start Backend (Terminal 1)
 ```bash
 cd backend
+pip install -r requirements.txt
 python -m app.main
 ```
 > Backend runs at: `http://localhost:8000` (API Docs: `http://localhost:8000/docs`)
@@ -158,9 +156,20 @@ python -m app.main
 ### Step 2: Start Frontend (Terminal 2)
 ```bash
 cd frontend
+npm install
 npm run dev
 ```
 > Frontend opens at: `http://localhost:5173`
+
+---
+
+## 🔌 API & WebSocket Endpoints
+
+- `GET /api/health` — Backend service health check.
+- `POST /api/dag/create` — Decomposes goal into a DAG and resets active telemetry run state.
+- `POST /api/dag/step` — Executes the next pending agent node and streams updates.
+- `WS /ws/dag` — Streams DAG node state transitions and artifacts to Dashboard 1.
+- `WS /ws/telemetry` — Streams `RUN_RESET`, `TERMINAL_STREAM`, and `TELEMETRY_UPDATE` events to Dashboard 2.
 
 ---
 
