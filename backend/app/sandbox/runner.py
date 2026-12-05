@@ -444,7 +444,9 @@
 
 
 import asyncio
+import subprocess
 import sys
+import threading
 import time
 from typing import Any, Dict, List, Optional
 
@@ -612,36 +614,53 @@ class SandboxRunner:
         start_time = time.perf_counter()
         await self.broadcast_log("INFO", f"Spawning isolated sandbox runner for {agent_name}...")
 
-        process = await asyncio.create_subprocess_exec(
-            sys.executable,
-            "-c",
-            code_str,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue = asyncio.Queue()
+
+        def _enqueue(kind: str, text: Optional[str]) -> None:
+            loop.call_soon_threadsafe(queue.put_nowait, (kind, text))
+
+        def _stream_pipe(pipe, kind: str) -> None:
+            try:
+                for raw_line in iter(pipe.readline, ""):
+                    clean = raw_line.rstrip("\r\n")
+                    if clean:
+                        _enqueue(kind, clean)
+            finally:
+                pipe.close()
+                _enqueue(f"{kind}_DONE", None)
+
+        process = subprocess.Popen(
+            [sys.executable, "-c", code_str],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
         )
+
+        t_out = threading.Thread(target=_stream_pipe, args=(process.stdout, "EXEC"), daemon=True)
+        t_err = threading.Thread(target=_stream_pipe, args=(process.stderr, "STDERR"), daemon=True)
+        t_out.start()
+        t_err.start()
 
         stdout_lines: List[str] = []
         stderr_lines: List[str] = []
+        done_streams = 0
 
-        while True:
-            line = await process.stdout.readline()
-            if not line:
-                break
-            text = line.decode("utf-8", errors="replace").rstrip("\r\n")
-            if text:
+        while done_streams < 2:
+            kind, text = await queue.get()
+            if kind in ("EXEC_DONE", "STDERR_DONE"):
+                done_streams += 1
+            elif kind == "EXEC" and text is not None:
                 stdout_lines.append(text)
                 await self.broadcast_log("EXEC", text)
+            elif kind == "STDERR" and text is not None:
+                stderr_lines.append(text)
+                await self.broadcast_log("STDERR", text)
 
-        while True:
-            err_line = await process.stderr.readline()
-            if not err_line:
-                break
-            err_text = err_line.decode("utf-8", errors="replace").rstrip("\r\n")
-            if err_text:
-                stderr_lines.append(err_text)
-                await self.broadcast_log("STDERR", err_text)
-
-        await process.wait()
+        returncode = await asyncio.to_thread(process.wait)
         latency_ms = (time.perf_counter() - start_time) * 1000.0
 
         output_text = "\n".join(stdout_lines + stderr_lines)
@@ -649,9 +668,9 @@ class SandboxRunner:
         completion_tokens = max(10, len(output_text) // 4)
         tokens_used = prompt_tokens + completion_tokens
 
-        failed = process.returncode != 0
+        failed = returncode != 0
         if failed:
-            await self.broadcast_log("STDERR", f"Subprocess exited with code {process.returncode}")
+            await self.broadcast_log("STDERR", f"Subprocess exited with code {returncode}")
         else:
             await self.broadcast_log("INFO", f"Subprocess finished cleanly in {round(latency_ms, 1)}ms")
 
@@ -671,7 +690,7 @@ class SandboxRunner:
             "stderr": "\n".join(stderr_lines),
             "latency_ms": round(latency_ms, 2),
             "tokens_used": tokens_used,
-            "exit_code": process.returncode,
+            "exit_code": returncode,
         }
 
 
