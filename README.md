@@ -1,68 +1,44 @@
 # AETHEROPS 🚀
-> **Stateful, Event-Driven Multi-Agent Control Center for Enterprise AI Operations**
+> **Stateful, Event-Driven Multi-Agent Control Center**
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-brightgreen)](README.md)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110.0-teal)](README.md)
-[![LangGraph](https://img.shields.io/badge/LangGraph-0.0.25-orange)](README.md)
-[![Google_Gemini](https://img.shields.io/badge/Gemini_API-1.5_Flash-blue)](README.md)
+[![Gemini_API](https://img.shields.io/badge/Gemini_API-2.5_Flash-blue)](README.md)
 [![React](https://img.shields.io/badge/React-18.2-blue)](README.md)
 [![React_Flow](https://img.shields.io/badge/React_Flow-%40xyflow%2Freact-purple)](README.md)
+[![Recharts](https://img.shields.io/badge/Recharts-3.10-orange)](README.md)
 
 ---
 
 ## 📌 Project Overview
-**AetherOps** is an autonomous multi-agent operational platform built to resolve standard AI bottlenecks like hallucinations, unhandled runtime code crashes, and lack of execution feedback.
+**AetherOps** is a stateful, event-driven multi-agent orchestration platform designed to overcome single-LLM limitations such as hallucinations, lack of runtime execution feedback, and unmonitored code execution.
 
-Instead of generating simple text output through a single prompt, AetherOps decomposes user goals into an ordered **Directed Acyclic Graph (DAG)** and delegates tasks across 5 specialized LLM agents. Generated code runs inside an **isolated Python subprocess sandbox**, capturing `stdout`, `stderr`, and exit status codes while streaming real-time telemetry and terminal logs to the UI. If a runtime crash occurs, a **Closed-Loop Self-Healing mechanism** captures the traceback and routes it back to the Coder Agent for automatic refactoring without human intervention.
-
----
-
-## 👥 Team Work Distribution
-
-| Team Member | Module Assigned | Scope & Deliverables | Status |
-| :--- | :--- | :--- | :--- |
-| **Member 1** | **Core Backend & Dashboard 1** | Central LangGraph state machine, Google Gemini LLM API, WebSockets hub, React Flow DAG Canvas, Mini Task Manager, Code Editor/Viewer, and Pipeline Report Export. | **Completed & Tested** |
-| **Member 2** | **Dashboard 2 (AgentOps Telemetry)** | Real-time observability dashboard (`ws://localhost:8000/ws/telemetry`), `Recharts` Bar/Area analytics for token burn & latency, API cost & self-healing ratio cards, and live filtered subprocess terminal stream. | **Completed & Tested** |
-| **Member 3** | **Dashboard 3 (Security & HITL)** | Human-in-the-Loop (HITL) approval gates, guardrail policy enforcement, dangerous command blocking (`rm -rf`, `os.system`, raw sockets), and manual prompt injection controls. | *Integration Slot Ready* |
+User prompts are decomposed into an ordered **Directed Acyclic Graph (DAG)** across five specialized agent nodes (**Supervisor Planner**, **Coder Agent**, **Security Auditor**, **Execution Sandbox Runner**, and **Reviewer Agent**). Generated Python scripts are scanned against security guardrails, executed in an **isolated subprocess sandbox**, and streamed in real time to three synchronized React dashboards over WebSockets.
 
 ---
 
-## 📋 Module Breakdown by Member
+## 🖥️ Core Dashboards & Features
 
-### 1. Member 1: Core Architecture & Dashboard 1
-- **LangGraph Multi-Agent Engine**: 5-agent state graph (Supervisor, Coder, Auditor, Sandbox Runner, Reviewer).
-- **Google Gemini LLM Service**: Live code synthesis (`backend/app/llm.py`) with safe offline fallback mode.
-- **Full-Duplex WebSockets**: Real-time event broadcasting (`/ws/dag`) to connected frontend dashboards.
-- **Dashboard 1 (DAG Canvas)**: Interactive React Flow graph, Mini Task Manager, code viewer/editor, self-healing demo, Light/Dark mode, and execution report export.
+### 1. Dashboard 1 — Dynamic DAG Orchestration Canvas
+- **Interactive React Flow Graph**: Visualizes the 5-node execution pipeline with live state transitions (`Pending`, `Running`, `Self-Healing`, `HITL Paused`, `Completed`, `Blocked`).
+- **Execution Controls**: Supports step-by-step execution (*Step*), full pipeline automation (*Auto-Run*), simulated error recovery (*Self-Healing Demo*), and canvas reset.
+- **Mini Task Manager**: Add custom subtasks, toggle task statuses, and delete items directly synced with the graph.
+- **Multimodal Output & Inspector**: View, edit, copy, or download synthesized Python code (`.py`), monitor execution logs, inspect per-node `stdout`/`stderr`, and export a full `.md` execution report.
+- **Light & Dark Theme Toggle**: Switch cleanly between light and dark UI modes.
 
-### 2. Member 2: AgentOps Telemetry & Sandbox Monitor (Dashboard 2)
-- **Live WebSocket Telemetry (`/ws/telemetry`)**: Auto-reconnecting stream handling `RUN_RESET`, `TERMINAL_STREAM`, and `TELEMETRY_UPDATE` events with Listen/Pause toggle and state persistence across tab switches.
-- **KPI Metric Cards**: Real-time tracking for Total Token Burn (prompt vs completion breakdown), Estimated API Cost (`$`), Avg Node Latency (`ms`), and Self-Healing Ratio.
-- **Interactive Recharts Analytics**: `BarChart` for Token Consumption per Agent Node and `AreaChart` for Execution Latency Timeline (`ms`).
-- **Live Subprocess Terminal Stream**: Real-time line-by-line `stdout`/`stderr` streaming from `SandboxRunner` with `ALL`, `EXEC`, `INFO`, `STDERR`, `HEAL` filter tabs, Copy Logs, and Clear Terminal controls.
+### 2. Dashboard 2 — AgentOps Telemetry Station
+- **Real-Time WebSocket Stream (`/ws/telemetry`)**: Auto-reconnecting telemetry listener with *Listen / Pause* toggle and persistent state across tab switches.
+- **KPI Metric Cards**: Tracks Total Token Burn (prompt vs. completion breakdown), Estimated API Cost (`USD`), Average Node Latency (`ms`), and Self-Healing Ratio.
+- **Interactive Analytics (`Recharts`)**:
+  - *Token Consumption per Agent Node* (`BarChart`)
+  - *Execution Latency Timeline* (`AreaChart`)
+- **Live Subprocess Terminal**: Streams line-by-line `stdout` and `stderr` output with `ALL`, `EXEC`, `INFO`, `STDERR`, and `HEAL` filters, plus Copy and Clear controls.
 
-### 3. Member 3: Security & HITL Governance (Dashboard 3)
-- **Guardrail Policy Rules**: Regex and pattern-based interceptor for hazardous commands and unauthorized file/network access.
-- **HITL Approval Gate**: State machine pause/resume mechanism allowing human evaluators to Approve or Reject flagged agent actions.
-- **Mid-Flight Prompt Injection**: Interface allowing operators to inject custom corrective prompts before execution continues.
-- **Security Audit Logs**: Persistent logging of all security scan decisions and human approvals.
-
----
-
-## 🤝 Internal Team Reference (Hinglish)
-
-- **Member 1 (Done):**
-  - Core backend (`FastAPI` + `LangGraph`), Gemini LLM service (`backend/app/llm.py`), WebSocket hub, aur **Dashboard 1** (React Flow canvas, Mini Task Manager, Code Editor/Viewer, Pipeline Report Export, Light/Dark mode) complete kar diya hai.
-
-- **Member 2 (Done):**
-  - **Dashboard 2 (`frontend/src/components/Dashboard2_Placeholder.jsx`)** complete aur live tested hai.
-  - `/ws/telemetry` WebSocket endpoint (`backend/app/main.py`) aur real-time line-by-line subprocess streaming (`backend/app/sandbox/runner.py`) integrate kiya gaya hai.
-  - `Recharts` graphs (BarChart + AreaChart), 4 KPI cards, aur filterable Live Terminal Stream (`ALL`, `EXEC`, `INFO`, `STDERR`, `HEAL`) implement ho chuke hain. Tab switch karne par bhi data lost nahi hota (`App.jsx`).
-
-- **Member 3 (Aapka Kaam):**
-  - Repo pull/clone karein (`frontend/` me `npm install` zaroor chalayein kyunki `recharts` add hua hai) aur `frontend/src/components/Dashboard3_Placeholder.jsx` me kaam shuru karein.
-  - Security policies define karein (jaise prohibited keywords: `rm -rf`, `os.system`, `subprocess`, unauthorized network calls) aur `backend/app/graph/orchestrator.py` ke `node-auditor` se connect karein.
-  - Jab koi restricted call flag ho, toh execution pause ho (`hitl_paused`) aur Dashboard 3 par **Approve**, **Reject**, aur **Inject Custom Prompt** ke buttons kaam karein.
+### 3. Dashboard 3 — Human-in-the-Loop (HITL) Security Terminal
+- **Static Guardrail Policy Engine (`SEC-01` – `SEC-04`)**: Scans generated code for shell/exec calls (`os.system`, `subprocess`, `eval`), destructive file operations, external network/socket calls, and environment access, with live policy toggles.
+- **Approval Breakpoints**: Automatically pauses execution (`hitl_paused`) when restricted code is detected and streams an alert over `/ws/security`.
+- **Human Intervention Controls**: Allows operators to **Approve & Resume**, **Reject & Abort**, or **Inject Prompt** to re-synthesize safer code, plus a 1-click **Simulate HITL Intercept** mode.
+- **Security Audit Trail**: Chronological log of `PASSED`, `FLAGGED`, `APPROVED`, `REJECTED`, and `PROMPT_INJECTED` events.
 
 ---
 
@@ -78,12 +54,11 @@ Instead of generating simple text output through a single prompt, AetherOps deco
              v                                 v                                 v
    +--------------------+            +--------------------+            +--------------------+
    |    DASHBOARD 1     |            |    DASHBOARD 2     |            |    DASHBOARD 3     |
-   | DAG Canvas & Code  |            | AgentOps Telemetry |            |   HITL Security    |
-   | (Member 1 - Done)  |            | (Member 2 - Done)  |            |     (Member 3)     |
-   +---------+----------+            +---------+----------+            +--------------------+
-             |                                 |
-             +================+================+
-                              | Full-Duplex WebSockets (/ws/dag & /ws/telemetry)
+   |  DAG Canvas & Code |            | AgentOps Telemetry |            |   Security & HITL  |
+   +---------+----------+            +---------+----------+            +---------+----------+
+             |                                 |                                 |
+             +=================================+=================================+
+                              | Full-Duplex WebSockets (/ws/dag, /ws/telemetry, /ws/security)
                               v
             +-----------------------------------+
             |          FASTAPI BACKEND          |
@@ -92,19 +67,18 @@ Instead of generating simple text output through a single prompt, AetherOps deco
                               |
                               v
             +-----------------------------------+
-            |      LANGGRAPH ORCHESTRATOR       |
-            |  - Supervisor Planner Agent       |
+            |      STATE GRAPH ORCHESTRATOR     |
+            |  - Supervisor Planner             |
             |  - Coder Agent (Google Gemini)    |
-            |  - Security Auditor Agent         |
-            |  - Sandbox Execution Runner       |
+            |  - Security Auditor (HITL Guard)  |
+            |  - Execution Sandbox Runner       |
             |  - Reviewer Agent                 |
             +-----------------+-----------------+
                               |
                               v
             +-----------------------------------+
             |   SUBPROCESS EXECUTION SANDBOX    |
-            | Streams stdout/stderr line-by-line|
-            | Broadcasts Token & Latency Metrics|
+            |  Streams stdout/stderr & Metrics  |
             +-----------------------------------+
 ```
 
@@ -114,75 +88,76 @@ Instead of generating simple text output through a single prompt, AetherOps deco
 
 ```text
 aetherops/
-├── backend/                       # Backend Engine (Python 3.11 + FastAPI)
+├── backend/
 │   ├── app/
-│   │   ├── main.py                # Server entrypoint (REST APIs, /ws/dag & /ws/telemetry)
-│   │   ├── llm.py                 # Google Gemini LLM service with fail-safe fallback
-│   │   ├── config.py              # App settings & environment variable loader
-│   │   ├── websocket_manager.py   # Full-duplex real-time state sync dispatcher
+│   │   ├── main.py                # FastAPI entrypoint, REST APIs & WebSocket routes
+│   │   ├── config.py              # Settings & .env loader
+│   │   ├── llm.py                 # Google Gemini code synthesis with offline fallback
+│   │   ├── websocket_manager.py   # WebSocket connection & broadcast manager
 │   │   ├── graph/
-│   │   │   ├── orchestrator.py    # LangGraph state machine & telemetry/log emitters
-│   │   │   └── state.py           # DAG node, edge, and execution state schemas
-│   │   └── sandbox/
-│   │       └── runner.py          # Isolated subprocess runner & live telemetry streamer
-│   ├── .env.example               # Template for Gemini API key configuration
-│   └── requirements.txt           # Python backend dependencies
+│   │   │   ├── state.py           # Pydantic graph & node state schemas
+│   │   │   └── orchestrator.py    # 5-node workflow engine & HITL resolution logic
+│   │   ├── sandbox/
+│   │   │   └── runner.py          # Isolated subprocess runner & telemetry streamer
+│   │   └── security/
+│   │       └── hitl.py            # Guardrail rules, interrupt state & audit log store
+│   ├── .env.example               # Environment variable template
+│   └── requirements.txt           # Python dependencies
 │
-├── frontend/                      # Frontend UI (React + Vite + TailwindCSS)
+├── frontend/
 │   ├── src/
-│   │   ├── App.jsx                # Persistent multi-tab shell & Light/Dark mode switcher
-│   │   ├── index.css              # Custom styling & scrollbar design
+│   │   ├── App.jsx                # Persistent multi-tab shell & Light/Dark toggle
+│   │   ├── index.css              # Theme styles & custom scrollbars
 │   │   └── components/
-│   │       ├── Dashboard1_DagCanvas.jsx   # [Member 1] React Flow DAG Canvas, Task Manager, Code Panel
-│   │       ├── Dashboard2_Placeholder.jsx # [Member 2] AgentOps Telemetry Charts & Live Terminal
-│   │       └── Dashboard3_Placeholder.jsx # [Member 3] Security & HITL Terminal Slot
-│   └── package.json               # Frontend dependencies (@xyflow/react, recharts, lucide-react)
+│   │       ├── Dashboard1_DagCanvas.jsx   # Dashboard 1: DAG Canvas & Multimodal Viewer
+│   │       ├── Dashboard2_Placeholder.jsx # Dashboard 2: AgentOps Telemetry & Live Logs
+│   │       └── Dashboard3_Placeholder.jsx # Dashboard 3: Security & HITL Terminal
+│   └── package.json               # Frontend dependencies
 │
-└── README.md                      # Project documentation & team workflow
+└── README.md
 ```
 
 ---
 
-## ⚡ Quickstart Guide (Run in 2 Steps)
+## ⚡ Quickstart Guide
 
-### Step 1: Start Backend (Terminal 1)
+### 1. Start Backend
 ```bash
 cd backend
 pip install -r requirements.txt
 python -m app.main
 ```
-> Backend runs at: `http://localhost:8000` (API Docs: `http://localhost:8000/docs`)
+> Runs on `http://localhost:8000` (API Docs: `http://localhost:8000/docs`)
 
-### Step 2: Start Frontend (Terminal 2)
+### 2. Start Frontend
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-> Frontend opens at: `http://localhost:5173`
+> Opens on `http://localhost:5173`
 
 ---
 
 ## 🔌 API & WebSocket Endpoints
 
-- `GET /api/health` — Backend service health check.
-- `POST /api/dag/create` — Decomposes goal into a DAG and resets active telemetry run state.
-- `POST /api/dag/step` — Executes the next pending agent node and streams updates.
-- `WS /ws/dag` — Streams DAG node state transitions and artifacts to Dashboard 1.
-- `WS /ws/telemetry` — Streams `RUN_RESET`, `TERMINAL_STREAM`, and `TELEMETRY_UPDATE` events to Dashboard 2.
+- `GET /api/health` — Backend health check.
+- `POST /api/dag/create` — Creates a task DAG and resets active telemetry run state.
+- `POST /api/dag/step` — Executes the next pending node in the DAG.
+- `GET /api/security/status` — Returns active guardrail policies, pending HITL interrupts, and audit logs.
+- `POST /api/security/policies/toggle` — Enables or disables a guardrail policy rule.
+- `POST /api/security/hitl/resolve` — Resolves a paused HITL interrupt (`approve`, `reject`, or `inject`).
+- `POST /api/security/hitl/simulate` — Triggers a simulated HITL security interrupt for testing.
+- `WS /ws/dag` | `WS /ws/telemetry` | `WS /ws/security` — Real-time event streams across all three dashboards.
 
 ---
 
 ## 🔑 Environment Configuration (Optional)
-AetherOps includes an automatic fail-safe fallback. If no API key is provided, the system seamlessly runs in local deterministic mode.
+AetherOps includes a goal-aware offline fallback, so the platform runs without requiring an API key.
 
-To enable **Live AI Code Synthesis** using Google Gemini:
-1. Create a `.env` file inside `backend/`:
-   ```bash
-   cp backend/.env.example backend/.env
-   ```
-2. Add your free Google Gemini API key:
+To enable live code generation with Google Gemini:
+1. Copy `backend/.env.example` to `backend/.env`.
+2. Set your key:
    ```env
-   GEMINI_API_KEY=your_gemini_api_key_here
+   GEMINI_API_KEY=your_api_key_here
    ```
-*(Free key available at: [Google AI Studio](https://aistudio.google.com/))*
