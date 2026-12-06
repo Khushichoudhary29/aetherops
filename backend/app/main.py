@@ -1,4 +1,5 @@
 
+from typing import Optional
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,6 +9,7 @@ from app.config import settings
 from app.websocket_manager import ws_manager
 from app.graph.orchestrator import orchestrator
 from app.sandbox.runner import sandbox_runner
+from app.security.hitl import hitl_guard
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -30,6 +32,17 @@ class CreateTaskRequest(BaseModel):
 
 class StepTaskRequest(BaseModel):
     task_id: str
+
+
+class HITLResolveRequest(BaseModel):
+    task_id: str
+    decision: str
+    custom_prompt: Optional[str] = ""
+
+
+class PolicyToggleRequest(BaseModel):
+    policy_id: str
+    enabled: Optional[bool] = None
 
 
 @app.get("/api/health")
@@ -79,6 +92,46 @@ async def websocket_dag_endpoint(websocket: WebSocket):
 
 @app.websocket("/ws/telemetry")
 async def websocket_telemetry_endpoint(websocket: WebSocket):
+    await ws_manager.connect(websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        ws_manager.disconnect(websocket)
+    except Exception:
+        ws_manager.disconnect(websocket)
+
+
+@app.get("/api/security/status")
+def get_security_status():
+    return hitl_guard.get_status_snapshot()
+
+
+@app.post("/api/security/policies/toggle")
+async def toggle_security_policy(req: PolicyToggleRequest):
+    updated = hitl_guard.toggle_policy(req.policy_id, req.enabled)
+    if not updated:
+        raise HTTPException(status_code=404, detail=f"Policy {req.policy_id} not found.")
+    snapshot = hitl_guard.get_status_snapshot()
+    await ws_manager.broadcast({"type": "POLICY_UPDATED", "snapshot": snapshot})
+    return {"success": True, "policy": updated, "snapshot": snapshot}
+
+
+@app.post("/api/security/hitl/resolve")
+async def resolve_hitl_interrupt(req: HITLResolveRequest):
+    try:
+        return await orchestrator.resolve_hitl(req.task_id, req.decision, req.custom_prompt or "")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/security/hitl/simulate")
+async def simulate_hitl_interrupt():
+    return await orchestrator.create_hitl_simulation()
+
+
+@app.websocket("/ws/security")
+async def websocket_security_endpoint(websocket: WebSocket):
     await ws_manager.connect(websocket)
     try:
         while True:

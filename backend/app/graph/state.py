@@ -35,6 +35,7 @@ class AetherOpsGraphState(BaseModel):
     nodes: List[DAGNode] = Field(default_factory=list)
     edges: List[DAGEdge] = Field(default_factory=list)
     current_node_id: Optional[str] = None
+    hitl_interrupt: Optional[Dict[str, Any]] = None
     artifacts: List[MultimodalArtifact] = Field(default_factory=list)
     execution_logs: List[str] = Field(default_factory=list)
     total_tokens: int = 0

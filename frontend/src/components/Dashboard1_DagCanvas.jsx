@@ -89,6 +89,18 @@ const CustomAgentNode = ({ data }) => {
             <CheckCircle2 className="w-3 h-3" /> DONE
           </span>
         );
+      case 'hitl_paused':
+        return (
+          <span className="flex items-center gap-1 text-[10px] bg-purple-500/20 text-purple-500 px-2 py-0.5 rounded-full font-semibold border border-purple-500/30 animate-pulse">
+            <AlertTriangle className="w-3 h-3" /> HITL PAUSED
+          </span>
+        );
+      case 'failed':
+        return (
+          <span className="flex items-center gap-1 text-[10px] bg-red-500/20 text-red-500 px-2 py-0.5 rounded-full font-semibold border border-red-500/30">
+            <X className="w-3 h-3" /> BLOCKED
+          </span>
+        );
       default:
         return (
           <span className={`flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-semibold border ${
@@ -221,6 +233,18 @@ export default function Dashboard1_DagCanvas({ isDarkMode = false }) {
         const payload = JSON.parse(event.data);
         if (payload.state) {
           setDagState(payload.state);
+          if (payload.state.task_id) {
+            setTaskId(payload.state.task_id);
+          }
+          if (payload.state.nodes) {
+            setTaskList(payload.state.nodes.map(n => ({
+              id: n.id,
+              label: n.label,
+              agent: n.agent_type,
+              status: n.status,
+              desc: n.description
+            })));
+          }
           updateReactFlowGraph(payload.state);
         }
       } catch (err) {
@@ -330,7 +354,7 @@ export default function Dashboard1_DagCanvas({ isDarkMode = false }) {
           }
           updateReactFlowGraph(data.state);
         }
-        if (data.status === 'completed') isDone = true;
+        if (data.status === 'completed' || data.status === 'hitl_paused' || data.status === 'failed') isDone = true;
         else await new Promise(r => setTimeout(r, 800));
       } catch (err) {
         isDone = true;
