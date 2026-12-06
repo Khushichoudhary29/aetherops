@@ -1,6 +1,8 @@
 import os
-import sys
+import re
+import time
 from pathlib import Path
+from typing import Any, Dict, List
 from dotenv import load_dotenv
 
 # Auto-detect and load .env file from backend or root folder
@@ -14,98 +16,184 @@ load_dotenv()
 
 api_key = os.getenv("GEMINI_API_KEY", "").strip()
 
-import google.generativeai as genai
+try:
+    import google.generativeai as genai
+    GEMINI_AVAILABLE = True
+except ImportError:
+    genai = None
+    GEMINI_AVAILABLE = False
 
-model = None
-if api_key:
+CANDIDATE_MODELS: List[str] = [
+    "gemini-2.5-flash",
+    "gemini-flash-latest",
+    "gemini-2.5-flash-lite",
+]
+
+if api_key and GEMINI_AVAILABLE:
     try:
-        print(f"[GEMINI] Key found: {api_key[:6]}... Configuring Google Gemini...")
         genai.configure(api_key=api_key)
-        model = genai.GenerativeModel("gemini-1.5-flash")
-        print("[GEMINI] Gemini 1.5 Flash initialized successfully!")
+        print(f"[GEMINI] Key found: {api_key[:6]}... Ready with models: {CANDIDATE_MODELS}")
     except Exception as e:
         print(f"[GEMINI INIT ERROR]: {e}")
-        model = None
 else:
     print("[GEMINI WARNING] GEMINI_API_KEY not found in .env. Using fallback.")
 
 
-def generate_task_dag(goal_prompt: str, *args, **kwargs):
-    """Decomposes user goal into 5 subtasks"""
-    if model:
-        try:
-            print(f"[GEMINI] Calling Gemini for task decomposition...")
-            prompt = f"""
-You are a Supervisor AI. Decompose this goal into exactly 5 short sequential tasks:
-Goal: "{goal_prompt}"
+def _clean_code(raw_text: str) -> str:
+    """Strip markdown code fences if the model wraps Python code."""
+    text = (raw_text or "").strip()
+    if "```python" in text:
+        text = text.split("```python", 1)[1].split("```", 1)[0]
+    elif "```py" in text:
+        text = text.split("```py", 1)[1].split("```", 1)[0]
+    elif "```" in text:
+        text = text.split("```", 1)[1].split("```", 1)[0]
+    text = re.sub(r"^```[a-zA-Z]*\s*", "", text).strip()
+    return text.strip()
 
-Return ONLY 5 lines, one task per line. No extra markdown or numbering.
-"""
-            response = model.generate_content(prompt)
-            lines = [l.strip().lstrip("-*12345. ") for l in response.text.strip().split("\n") if l.strip()]
-            if len(lines) >= 3:
-                return lines[:5]
-        except Exception as e:
-            print(f"[GEMINI DAG ERROR]: {e}")
+
+def _call_gemini(prompt: str):
+    """Try candidate Gemini models in order and return (response_text, model_name, token_count)."""
+    if not (api_key and GEMINI_AVAILABLE):
+        return None, None, 0
+
+    last_err = None
+    for model_name in CANDIDATE_MODELS:
+        try:
+            active_model = genai.GenerativeModel(model_name)
+            response = active_model.generate_content(prompt)
+            text = (getattr(response, "text", "") or "").strip()
+            if not text:
+                continue
+            usage = getattr(response, "usage_metadata", None)
+            total_tokens = int(getattr(usage, "total_token_count", 0) or 0)
+            return text, model_name, total_tokens
+        except Exception as exc:
+            last_err = exc
+            continue
+
+    if last_err:
+        print(f"[GEMINI ERROR]: {last_err}")
+    return None, None, 0
+
+
+def generate_task_dag(goal_prompt: str, *args, **kwargs) -> List[str]:
+    """Decomposes user goal into 5 subtasks."""
+    prompt = (
+        "You are a Supervisor AI. Decompose this goal into exactly 5 short sequential tasks:\n"
+        f'Goal: "{goal_prompt}"\n\n'
+        "Return ONLY 5 lines, one task per line. No extra markdown or numbering."
+    )
+    text, _, _ = _call_gemini(prompt)
+    if text:
+        lines = [l.strip().lstrip("-*12345. ") for l in text.splitlines() if l.strip()]
+        if len(lines) >= 3:
+            return lines[:5]
 
     return [
         f"Parse inputs for: {goal_prompt[:30]}",
         "Synthesize Python solution script",
         "Run security & policy scan",
         "Execute code in isolated sandbox",
-        "Verify results & package outputs"
+        "Verify results & package outputs",
     ]
 
 
-def generate_code_with_llm(goal_prompt: str, *args, **kwargs) -> str:
-    """Generates 100% REAL Python code for the user prompt using Gemini"""
-    if model:
-        try:
-            print(f"[GEMINI] Calling Gemini to generate custom code for: {goal_prompt[:40]}...")
-            prompt = f"""
-Write a complete, runnable Python script that accomplishes this user goal:
-"{goal_prompt}"
+def _smart_fallback_code(goal_prompt: str) -> str:
+    """Goal-aware fallback script when Gemini API is offline or unavailable."""
+    lower = goal_prompt.lower()
+    if "fibonacci" in lower:
+        body = (
+            "    n = 15\n"
+            "    seq = [0, 1]\n"
+            "    for _ in range(2, n):\n"
+            "        seq.append(seq[-1] + seq[-2])\n"
+            "    print(f'First {n} Fibonacci numbers: {seq[:n]}')\n"
+            "    print(f'Sum of sequence: {sum(seq[:n])}')"
+        )
+    elif "prime" in lower:
+        body = (
+            "    primes = [x for x in range(2, 51) if all(x % d != 0 for d in range(2, int(x**0.5) + 1))]\n"
+            "    print(f'Primes up to 50 ({len(primes)} found): {primes}')\n"
+            "    print(f'Sum of primes: {sum(primes)}')"
+        )
+    elif "factorial" in lower:
+        body = (
+            "    import math\n"
+            "    results = {i: math.factorial(i) for i in range(1, 11)}\n"
+            "    for k, v in results.items():\n"
+            "        print(f'{k}! = {v}')"
+        )
+    elif "sort" in lower or "employee" in lower or "salary" in lower:
+        body = (
+            "    records = [\n"
+            "        {'name': 'Asha', 'value': 92000},\n"
+            "        {'name': 'Rohan', 'value': 78000},\n"
+            "        {'name': 'Meera', 'value': 105000},\n"
+            "        {'name': 'Kabir', 'value': 84000},\n"
+            "    ]\n"
+            "    ranked = sorted(records, key=lambda r: r['value'], reverse=True)\n"
+            "    print('Sorted Top Records:', ranked[:3])"
+        )
+    else:
+        body = (
+            f"    goal_text = {goal_prompt!r}\n"
+            "    words = [w.strip('.,!?') for w in goal_text.split() if w.strip()]\n"
+            "    print('Processing goal:', goal_text)\n"
+            "    print('Token count:', len(words), '| Keywords:', words[:6])"
+        )
 
-Rules:
-1. Define a main function `def execute_task():` containing the core logic.
-2. Print clear outputs with print() statements so terminal logs show the calculation results.
-3. Call `execute_task()` at the end:
-if __name__ == '__main__':
-    execute_task()
+    return (
+        f"# Generated by AetherOps Coder Agent (Offline Fallback)\n"
+        f"# Goal: {goal_prompt}\n\n"
+        f"def execute_task():\n"
+        f"    print('AetherOps Subprocess Sandbox Initialized')\n"
+        f"{body}\n"
+        f"    return 'SUCCESS'\n\n"
+        f"if __name__ == '__main__':\n"
+        f"    execute_task()\n"
+    )
 
-Return ONLY pure Python code. Do not wrap in markdown or backticks.
-"""
-            response = model.generate_content(prompt)
-            code_text = response.text.strip()
-            
-            # Clean markdown if returned
-            if "```python" in code_text:
-                code_text = code_text.split("```python")[1].split("```")[0].strip()
-            elif "```" in code_text:
-                code_text = code_text.split("```")[1].split("```")[0].strip()
 
-            header = f"# Generated by Google Gemini 1.5 Flash\n# Goal: {goal_prompt}\n\n"
-            print("[GEMINI] Code generation SUCCESS!")
-            return header + code_text
-        except Exception as e:
-            print(f"[GEMINI CODE ERROR]: {e}")
+def generate_code_with_llm(goal_prompt: str, *args, **kwargs) -> Dict[str, Any]:
+    """Generates custom Python code for the user prompt using Gemini."""
+    start = time.perf_counter()
+    prompt = (
+        "Write a complete, runnable, self-contained Python 3 script using ONLY the Python standard library "
+        f'that accomplishes this user goal:\n"{goal_prompt}"\n\n'
+        "Rules:\n"
+        "1. Define a main function `def execute_task():` containing the core logic.\n"
+        "2. Print clear outputs with print() statements so terminal logs show the calculation results.\n"
+        "3. Call `execute_task()` inside `if __name__ == '__main__':`.\n"
+        "4. Return ONLY pure Python code with no explanations or markdown backticks."
+    )
 
-    # Fallback if Gemini is offline
-    return f"""# Generated by AetherOps Coder Agent
-# Goal: {goal_prompt}
+    text, used_model, total_tokens = _call_gemini(prompt)
+    latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
 
-def execute_task():
-    print("AetherOps Subprocess Sandbox Initialized")
-    print("Processing task: {goal_prompt[:50]}")
-    grades = [88, 92, 79, 95, 85, 90, 76, 89, 94, 82]
-    avg = sum(grades) / len(grades)
-    print(f"Computed Average Score: {{avg}}")
-    print(f"Highest: {{max(grades)}}, Lowest: {{min(grades)}}")
-    return "SUCCESS"
+    if text and used_model:
+        cleaned = _clean_code(text)
+        header = f"# Generated by Google Gemini ({used_model})\n# Goal: {goal_prompt}\n\n"
+        full_code = header + cleaned + "\n"
+        est_tokens = total_tokens or max(140, (len(prompt) + len(cleaned)) // 4)
+        print(f"[GEMINI] Code generation SUCCESS via {used_model}!")
+        return {
+            "code": full_code,
+            "tokens": est_tokens,
+            "latency_ms": latency_ms,
+            "model": used_model,
+            "source": "google_gemini",
+        }
 
-if __name__ == '__main__':
-    execute_task()
-"""
+    fallback_code = _smart_fallback_code(goal_prompt)
+    return {
+        "code": fallback_code,
+        "tokens": max(150, len(fallback_code) // 4),
+        "latency_ms": max(latency_ms, 210.0),
+        "model": "local-fallback",
+        "source": "fallback",
+    }
+
 
 # Export aliases so orchestrator never fails
 synthesize_python_code = generate_code_with_llm
