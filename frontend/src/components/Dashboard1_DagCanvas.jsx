@@ -247,6 +247,9 @@ export default function Dashboard1_DagCanvas({ isDarkMode = false }) {
       });
       const data = await res.json();
       if (data.success) {
+        setCustomCode('');
+        setIsEditingCode(false);
+        setSelectedNode(null);
         setTaskId(data.task_id);
         setDagState(data.state);
         if (data.state.nodes) {
